@@ -88,7 +88,7 @@ func (this *LibraryInfo) LocateLibrary() error {
     }
 
     if len(full_paths) == 0 {
-		// 在 apk 里找
+		// Fall back to searching inside APK files.
 		lib_search_paths := []string{"lib/arm64-v8a"}
     	for _, apk_path := range SearchPath {
         	if !strings.HasSuffix(apk_path, ".apk") {
@@ -131,11 +131,11 @@ func (this *LibraryInfo) LocateLibrary() error {
         }
 		return errors.New(fmt.Sprintf("LocateLibrary: can not find %s in any apk", this.LibName))
     }
-    // 在已有的搜索路径下可能存在多个同名的库 提示用户指定全路径
+    // Multiple libraries with the same name may exist in the search paths, so require a full path.
     if len(full_paths) > 1 {
         return fmt.Errorf("LocateLibrary: find %d libs with the same name\n%s", len(full_paths), strings.Join(full_paths[:], "\n\t"))
     }
-    // 修正为完整路径
+    // Normalize to the resolved full path.
     this.LibPath = full_paths[0]
 	this.RealFilePath = this.LibPath
 	return nil

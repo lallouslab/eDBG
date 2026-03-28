@@ -22,7 +22,7 @@ func AssembleRegisters(p *ProcessContext) []uint64 {
 }
 
 func (this *ProcessContext) GetReg(key int) uint64 {	
-	// W系寄存器
+	// W registers.
 	if key <= 29 {
 		if len(this.Regs) <= key {
 			return 0
@@ -35,7 +35,7 @@ func (this *ProcessContext) GetReg(key int) uint64 {
 	if key == 31 {
 		return this.SP
 	}
-	key -= 32 // X系寄存器
+	key -= 32 // X registers.
 	if key <= 29 {
 		if len(this.Regs) <= key {
 			return 0
@@ -49,7 +49,7 @@ func (this *ProcessContext) GetReg(key int) uint64 {
 		return this.SP
 	}
 	fmt.Println("WARNING: Unsupported register type")
-	return 0 //不支持
+	return 0 // Unsupported.
 }
 func (this *ProcessContext) GetPC() uint64 {
 	return this.PC

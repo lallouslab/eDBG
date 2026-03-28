@@ -68,7 +68,7 @@ func (this *EventListener) Workdata(data []byte) {
 	context.SP = bo.Uint64(data[12+8*31 : 12+8*32])
 	context.PC = bo.Uint64(data[12+8*32 : 12+8*33])
 	if len(data) >= 284 {
-		// 硬件断点无法采样 pstate
+		// Hardware breakpoints cannot sample pstate.
 		context.Pstate = bo.Uint64(data[12+8*33 : 12+8*34])
 	} else {
 		context.Pstate = 0xFFFFFFFF
@@ -107,14 +107,14 @@ func (this *EventListener) Run() {
 }
 
 func (this *EventListener) OnEvent(cpu int, data []byte, perfmap *manager.PerfMap, manager *manager.Manager) {
-	this.WaitingEvents += 1 // 还是有触发竞争的可能，但是每次加锁效率有点低，感觉高并发场景需求没那么高
+	this.WaitingEvents += 1 // There is still a chance of event races, but locking every increment feels too costly for the expected concurrency level.
 	// fmt.Println("OnEvent: ", this.ByteOrder.Uint32(data[4:8]))
 	this.EventData <- data
 }
 func (this *EventListener) PassEvent(IsHardware bool) {
 	// fmt.Println("PASSED EVENT")
 	if IsHardware {
-		<-this.Record // 舍弃这个 Sample
+		<-this.Record // Discard this sample.
 	}
 	this.client.Working = false
 	this.client.NotifyContinue <- true
@@ -143,7 +143,7 @@ func (this *EventListener) WorkEvent(data []byte) {
 			process.WorkPid = this.pid
 			process.StoppedPID(this.pid)
 			if this.client.BrkManager.TempBreakTid != 0 {
-				// 临时断点判断线程 ID
+				// Temporary breakpoints must still match the expected thread ID.
 				if PC == 0xFFFFFFFF {
 					if nowTid == this.client.BrkManager.TempBreakTid {
 						process.WorkTid = nowTid
@@ -157,9 +157,9 @@ func (this *EventListener) WorkEvent(data []byte) {
 						this.client.DoClean <- true
 						return
 					}
-					// 单步调试断点被其他线程命中
-					// 这里默认了如果存在单步调试断点那么下一个触发的一定是单步调试断点
-					// 如果硬件断点失效会出错
+					// A single-step breakpoint was hit by a different thread.
+					// This assumes that when a single-step breakpoint exists, the next hit must be that breakpoint.
+					// If the hardware breakpoint fails, this path can be incorrect.
 					// fmt.Println("PASSED: SingleStep")
 					this.PassEvent(PC == 0xFFFFFFFF)
 					return
@@ -195,7 +195,7 @@ func (this *EventListener) WorkEvent(data []byte) {
 					found := false
 					for _, tInfo := range tList {
 						if strings.Contains(t.Thread.Name, tInfo.Name) {
-							// 线程名称有长度限制会被截断，尽量支持用户指定完整的线程名称
+							// Thread names are length-limited and may be truncated, so allow matching against the full user-specified name.
 							valid = true
 							found = true
 							if tInfo.Tid == nowTid {
@@ -219,7 +219,7 @@ func (this *EventListener) WorkEvent(data []byte) {
 				}
 			}
 			if !valid {
-				// 没有可用的线程过滤器，按照 pid 工作
+				// No usable thread filters are present, so fall back to PID-level handling.
 				process.WorkTid = nowTid
 				process.StoppedPID(this.pid)
 				if PC == 0xFFFFFFFF {
@@ -233,11 +233,11 @@ func (this *EventListener) WorkEvent(data []byte) {
 			}
 			// fmt.Println("PASSED: PID ABLE BUT FILTERED BY THREAD")
 			this.PassEvent(PC == 0xFFFFFFFF)
-			// 目标 PID，在确认 Event 清空后 Continue
+			// For the target PID, continue only after the event queue has been cleared.
 			return
 		}
 	}
-	// 无关 PID 直接 Continue
+	// Unrelated PIDs can continue immediately.
 	// fmt.Println("PASSED: Unrelated PID")
 	this.PassEvent(PC == 0xFFFFFFFF)
 	syscall.Kill(int(this.pid), syscall.SIGCONT)

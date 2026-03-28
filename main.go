@@ -43,7 +43,7 @@ type AppConfig struct {
 }
 
 func doUpdate(url string) error {
-	// 在 adb shell 里似乎无法联网（悲
+	// Network access does not seem to work reliably inside adb shell.
 	resp, err := http.Get(url)
 	if err != nil {
 		return err
@@ -121,7 +121,7 @@ func main() {
 	flag.StringVar(&vbkFlag, "vb", "", "Breakpoint virtual addresses (from IDA, etc.) in hex format, e.g., [0x1234,0x5678]")
 	flag.StringVar(&packageName, "p", "", "Target package name")
 	flag.StringVar(&libName, "l", "", "Target library name")
-	// 无法运行的功能，先放着
+	// Leave these disabled until the feature works reliably.
 	// flag.BoolVar(&doupdate, "update", false, "Update eDBG")
 	// flag.BoolVar(&proxy, "update-proxy", false, "Update eDBG With Proxy")
 	flag.BoolVar(&hidreg, "hide-register", false, "Hide Register Window")
@@ -246,15 +246,15 @@ func main() {
 		var err error
 
 		if !mcpMode {
-			// 修改：根据 -b 或 -vb 处理断点
+			// Handle breakpoints from either -b or -vb.
 			if vbkFlag != "" {
-				// 解析虚拟地址
+				// Parse virtual addresses.
 				virtualAddrs, err := ParseBreakPoints(vbkFlag)
 				if err != nil {
 					fmt.Println("Parsing virtual addresses failed: ", err)
 					os.Exit(1)
 				}
-				// 将虚拟地址转换为文件偏移
+				// Convert virtual addresses into file offsets.
 				for _, vaddr := range virtualAddrs {
 					fmt.Printf("Converting virtual address 0x%x ", vaddr)
 					fileOffset, err := utils.ConvertVirtualOffsetToFileOffset(library.LibPath, vaddr)
@@ -265,7 +265,7 @@ func main() {
 					fmt.Printf("to file offset: 0x%x\n", fileOffset)
 					brkAddrs = append(brkAddrs, fileOffset)
 				}
-			} else { // 包含 brkFlag != "" 和两者都为空的情况
+			} else { // Covers both brkFlag != "" and the case where both flags are empty.
 				brkAddrs, err = ParseBreakPoints(brkFlag)
 				if err != nil {
 					fmt.Println("Create Breakpoints Failed: ", err)

@@ -92,7 +92,7 @@ int probe_perf(struct pt_regs *ctx ) {
     for(int i = 0; i < 31; ++i) {
         bpf_probe_read_kernel(&data->regs[i], sizeof(data->regs[i]), &ctx->regs[i]);
     }
-    data->pc = 0xffffffff; // 从 fd 读寄存器数据
+    data->pc = 0xffffffff; // Register data will be read back from the perf event FD.
     bpf_perf_event_output(ctx, &events, BPF_F_CURRENT_CPU, data, sizeof(struct data_t));
     bpf_send_signal(19);
     return 0;

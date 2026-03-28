@@ -26,7 +26,7 @@ func (this *Process) UpdateThreadsPid(pid uint32) error {
         commPath := filepath.Join(taskDir, tid, "comm")
         commContent, err := ioutil.ReadFile(commPath)
         if err != nil {
-            continue // 忽略无法读取的线程
+            continue // Ignore threads that cannot be read.
         }
 		t := &Thread{}
         t.Name = strings.TrimSpace(string(commContent))

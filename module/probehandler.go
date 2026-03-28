@@ -29,7 +29,7 @@ func CreateProbeHandler(listener IEventListener, BTF_File string) *ProbeHandler 
 }
 
 func (this *ProbeHandler) SetupManagerOptions() error {
-    // 对于没有开启 CONFIG_DEBUG_INFO_BTF 的加载额外的 btf.Spec
+    // Load an extra BTF spec when CONFIG_DEBUG_INFO_BTF is not enabled.
     if this.BTF_File != "" {
         byteBuf, err := assets.Asset("assets/" + this.BTF_File)
         if err != nil {
@@ -163,4 +163,3 @@ func (this *ProbeHandler) Stop() error {
     this.CloseHWBreak()
     return this.bpfManager.Stop(manager.CleanAll)
 }
-

@@ -500,14 +500,14 @@ func (this *Client) PrintThreadFilters() {
 }
 
 func (this *Client) PrintFileInfo() {
-	// 1. 获取目标文件的完整路径
+	// 1. Resolve the full path of the target file.
 	targetPath := this.Library.RealFilePath
 	if targetPath == "" {
-		fmt.Println("错误：未指定要调试的主要库或可执行文件。")
+		fmt.Println("Error: no primary library or executable has been selected for debugging.")
 		return
 	}
 
-	// 2. 读取目标进程的内存映射
+	// 2. Read the target process memory maps.
 	pid := this.Process.WorkPid
 	mapsContent, err := utils.ReadMapsByPid(pid)
 	if err != nil {
@@ -515,26 +515,26 @@ func (this *Client) PrintFileInfo() {
 		return
 	}
 
-	// 3. 初始化变量以追踪文件的内存范围
+	// 3. Initialize the tracked memory range for the file.
 	var minAddr, maxAddr uint64 = 0, 0
 	found := false
 
-	// 4. 解析内存映射，查找与 targetPath 匹配的所有行
+	// 4. Parse the memory maps and look for entries that match targetPath.
 	lines := strings.Split(mapsContent, "\n")
 	for _, line := range lines {
 		fields := strings.Fields(line)
-		// 确保行格式正确且包含文件路径
+		// Ensure the line is well-formed and includes a file path.
 		if len(fields) < 6 {
 			continue
 		}
 
 		path := fields[5]
-		// 只处理与我们目标文件路径完全匹配的行
+		// Only process entries that exactly match the target file path.
 		if path != targetPath {
 			continue
 		}
 
-		// 解析起始和结束地址
+		// Parse the start and end addresses.
 		addressParts := strings.Split(fields[0], "-")
 		if len(addressParts) != 2 {
 			continue
@@ -542,8 +542,8 @@ func (this *Client) PrintFileInfo() {
 		start, _ := strconv.ParseUint(addressParts[0], 16, 64)
 		end, _ := strconv.ParseUint(addressParts[1], 16, 64)
 
-		// 更新文件的最小和最大地址
-		// 如果是第一次找到，直接设置 minAddr
+		// Track the minimum and maximum mapped addresses for the file.
+		// On the first match, initialize minAddr directly.
 		if !found {
 			minAddr = start
 			found = true
@@ -553,16 +553,16 @@ func (this *Client) PrintFileInfo() {
 		}
 	}
 
-	// 5. 如果找到了文件，则计算并打印信息
+	// 5. If the file was found, calculate and print the summary.
 	if !found {
 		fmt.Printf("Could not find file '%s' in memory.\n", targetPath)
 		return
 	}
 
-	// 计算总大小
+	// Calculate the total size.
 	size := maxAddr - minAddr
 
-	// --- 格式化输出 (您可以方便地在此处删减内容) ---
+	// --- Formatted output. Trim fields here if you want a shorter display. ---
 	fmt.Printf("info file '%s' :\n", targetPath)
 	fmt.Println(strings.Repeat("-", 50))
 	if this.Library.NonElfOffset != 0 {

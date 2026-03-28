@@ -52,28 +52,28 @@ func RunCommand(executable string, args ...string) (string, error) {
 func HexDump(address uint64, data []byte, len int) string {
     var builder strings.Builder
     for i := 0; i < len; i += 16 {
-        // 计算当前行偏移量
+        // Compute the current line offset.
         offset := i
         builder.WriteString(fmt.Sprintf("%08x  ", address+uint64(offset)))
 
-        // 生成十六进制部分
+        // Build the hexadecimal section.
         hexPart := make([]string, 16)
         asciiPart := make([]rune, 16)
         for j := 0; j < 16; j++ {
             if i+j < len {
                 hexPart[j] = fmt.Sprintf("%02x", data[i+j])
-                if data[i+j] >= 32 && data[i+j] <= 126 { // 可打印字符范围
+                if data[i+j] >= 32 && data[i+j] <= 126 { // Printable ASCII range.
                     asciiPart[j] = rune(data[i+j])
                 } else {
                     asciiPart[j] = '.'
                 }
             } else {
-                hexPart[j] = "  " // 对齐空白
+                hexPart[j] = "  " // Pad blank cells for alignment.
                 asciiPart[j] = ' '
             }
         }
 
-        // 拼接十六进制字符串（8 字节分组）
+        // Join the hex string in 8-byte groups.
         hexLine := strings.Join(hexPart[:8], "") + "  " + strings.Join(hexPart[8:], "")
         builder.WriteString(fmt.Sprintf("%-47s  |%s|", hexLine, string(asciiPart)))
         builder.WriteString("\n")
@@ -129,11 +129,11 @@ func B2S(bs []int8) string {
 }
 
 func HexStringToBytes(hexStr string) ([]byte, error) {
-    // 去除可能的空格或前缀（如 "0x"）
+    // Strip optional spaces or prefixes such as "0x".
     cleaned := strings.ReplaceAll(hexStr, " ", "")
     cleaned = strings.TrimPrefix(cleaned, "0x")
 
-    // 解码为字节数组
+    // Decode into a byte slice.
     data, err := hex.DecodeString(cleaned)
     if err != nil {
         return nil, fmt.Errorf("invalid hex string: %v", err)

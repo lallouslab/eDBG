@@ -92,7 +92,7 @@ func (this *ProcMaps) ParseAbsoluteAddress(process *Process, address uint64) (*A
 	for _, seg := range this.segments {
 		if seg.baseAddr <= address && address < seg.endAddr {
 			if strings.HasPrefix(seg.libPath, "UNNAMED") || strings.HasPrefix(seg.libPath, "[") {
-				return &Address{LibInfo: &LibraryInfo{LibName: "UNNAMED"}}, nil // 忽略匿名地址
+				return &Address{LibInfo: &LibraryInfo{LibName: "UNNAMED"}}, nil // Ignore anonymous mappings.
 			}
 
 			if strings.HasSuffix(seg.libName, ".apk") {

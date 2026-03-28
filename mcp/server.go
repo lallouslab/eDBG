@@ -1966,119 +1966,119 @@ func (this *Server) resetTarget() error {
 
 func (this *Server) toolDefinitions() []map[string]interface{} {
 	return []map[string]interface{}{
-		toolDefinition("status", "返回当前 MCP 连通性、attach 状态、运行状态，以及下一步建议。这个工具始终可用。", emptySchema()),
-		toolDefinition("attach", "选中当前调试目标 package 和 library，不会启动 app。切换目标时也使用这个工具。", map[string]interface{}{
+		toolDefinition("status", "Return the current MCP connectivity, attach state, run state, and the recommended next step. This tool is always available.", emptySchema()),
+		toolDefinition("attach", "Select the current target package and library for debugging without launching the app. Use this tool again whenever you switch targets.", map[string]interface{}{
 			"type":     "object",
 			"required": []string{"package", "library"},
 			"properties": map[string]interface{}{
 				"package": map[string]interface{}{
 					"type":        "string",
-					"description": "包名。切换目标时必填。",
+					"description": "Package name. Required when selecting or switching the target.",
 				},
 				"library": map[string]interface{}{
 					"type":        "string",
-					"description": "库名或绝对路径。切换目标时必填。",
+					"description": "Library name or absolute path. Required when selecting or switching the target.",
 				},
 				"package_name": map[string]interface{}{
 					"type":        "string",
-					"description": "package 的别名。",
+					"description": "Alias for `package`.",
 				},
 				"lib": map[string]interface{}{
 					"type":        "string",
-					"description": "library 的别名。",
+					"description": "Alias for `library`.",
 				},
 			},
 		}),
-		toolDefinition("break", "按虚拟偏移设置断点，等价于 eDBG 的 vbreak。需要先用 attach 选中 package 和 library。", map[string]interface{}{
+		toolDefinition("break", "Set a breakpoint by virtual offset. This is equivalent to eDBG `vbreak`. You must select the target package and library with `attach` first.", map[string]interface{}{
 			"type":     "object",
 			"required": []string{"address"},
 			"properties": map[string]interface{}{
 				"address": map[string]interface{}{
 					"type":        "string",
-					"description": "虚拟偏移、绝对地址或 library.so+0xOFFSET。",
+					"description": "Virtual offset, absolute address, or `library.so+0xOFFSET`.",
 				},
 			},
 		}),
-		toolDefinition("enable_breakpoint", "启用指定断点。调用前需要先 attach。", intIDSchema()),
-		toolDefinition("disable_breakpoint", "禁用指定断点。调用前需要先 attach。", intIDSchema()),
-		toolDefinition("delete_breakpoint", "删除指定断点。调用前需要先 attach。", intIDSchema()),
-		toolDefinition("info_break", "查看当前断点列表。调用前需要先 attach。", emptySchema()),
-		toolDefinition("info_file", "查看当前目标库文件信息；attach 后在待命态也可用。", emptySchema()),
-		toolDefinition("info_register", "查看当前寄存器信息，仅在 attach 且断点命中后可用。", emptySchema()),
-		toolDefinition("info_thread", "查看当前线程信息，仅在 attach 且断点命中后可用。", emptySchema()),
-		toolDefinition("run", "先执行一次 continue 进入等待状态，再启动当前 attach 的目标 app，并等待首个断点命中。为了避免失控，至少需要先设置一个启用的断点。", map[string]interface{}{
+		toolDefinition("enable_breakpoint", "Enable the specified breakpoint. `attach` must be completed first.", intIDSchema()),
+		toolDefinition("disable_breakpoint", "Disable the specified breakpoint. `attach` must be completed first.", intIDSchema()),
+		toolDefinition("delete_breakpoint", "Delete the specified breakpoint. `attach` must be completed first.", intIDSchema()),
+		toolDefinition("info_break", "Show the current breakpoint list. `attach` must be completed first.", emptySchema()),
+		toolDefinition("info_file", "Show file information for the current target library. This is also available in standby after `attach`.", emptySchema()),
+		toolDefinition("info_register", "Show the current register state. Only available after `attach` and after a breakpoint has been hit.", emptySchema()),
+		toolDefinition("info_thread", "Show current thread information. Only available after `attach` and after a breakpoint has been hit.", emptySchema()),
+		toolDefinition("run", "Issue one internal `continue` to enter the wait state, then launch the currently attached target app and wait for the first breakpoint hit. To avoid losing control, set at least one enabled breakpoint first.", map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"activity": map[string]interface{}{
 					"type":        "string",
-					"description": "可选。显式指定 Activity；不传时自动解析 launcher activity 后用 am start 启动。",
+					"description": "Optional. Explicitly specify the Activity. If omitted, the launcher activity is resolved automatically and started with `am start`.",
 				},
 				"timeout_ms": map[string]interface{}{
 					"type":        "integer",
-					"description": "可选。run 内部等待首次断点命中的最长时间；服务端当前默认且最大都为 90000 毫秒，以确保在 MCP 客户端超时之前返回结果。",
+					"description": "Optional. Maximum time for `run` to wait for the first breakpoint hit. The server currently uses 90000 ms as both the default and maximum so it can return before MCP client timeouts.",
 				},
 			},
 		}),
-		toolDefinition("continue", "继续运行并阻塞等待直到下一个断点命中。需要先 attach；在首次 run 之前不可用。", map[string]interface{}{
+		toolDefinition("continue", "Resume execution and block until the next breakpoint hit. Requires `attach` and is unavailable before the first `run`.", map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"timeout_ms": map[string]interface{}{
 					"type":        "integer",
-					"description": "可选。最长等待时间；服务端当前默认且最大都为 90000 毫秒，以确保在 MCP 客户端超时之前返回结果。",
+					"description": "Optional. Maximum wait time. The server currently uses 90000 ms as both the default and maximum so it can return before MCP client timeouts.",
 				},
 			},
 		}),
-		toolDefinition("wait_stop", "当目标已经在运行中时，继续等待当前这次运行命中断点，不会再次发送 continue。适合在 continue/run 超时后继续接管当前会话。", map[string]interface{}{
+		toolDefinition("wait_stop", "If the target is already running, keep waiting for the current run to hit a breakpoint without sending another `continue`. This is useful for resuming control after `continue` or `run` timed out.", map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"timeout_ms": map[string]interface{}{
 					"type":        "integer",
-					"description": "可选。最长等待时间；服务端当前默认且最大都为 90000 毫秒，以确保在 MCP 客户端超时之前返回结果。",
+					"description": "Optional. Maximum wait time. The server currently uses 90000 ms as both the default and maximum so it can return before MCP client timeouts.",
 				},
 			},
 		}),
-		toolDefinition("cancel_run", "取消当前正在等待的运行，停止探针并回到 attach 后的待命状态，同时保留当前 target 和断点。", emptySchema()),
-		toolDefinition("examine", "读取内存，仅在 attach 且断点命中后可用。", map[string]interface{}{
+		toolDefinition("cancel_run", "Cancel the current in-flight wait, stop the probes, and return to the standby state after `attach` while keeping the current target and breakpoints.", emptySchema()),
+		toolDefinition("examine", "Read memory. Only available after `attach` and after a breakpoint has been hit.", map[string]interface{}{
 			"type":     "object",
 			"required": []string{"address"},
 			"properties": map[string]interface{}{
 				"address": map[string]interface{}{"type": "string"},
 				"length_or_type": map[string]interface{}{
 					"type":        "string",
-					"description": "可选。长度表达式，或 ptr/str/int。",
+					"description": "Optional. A length expression, or one of `ptr`, `str`, or `int`.",
 				},
 			},
 		}),
-		toolDefinition("list", "反汇编当前或指定地址，仅在 attach 且断点命中后可用。", map[string]interface{}{
+		toolDefinition("list", "Disassemble the current address or a specified address. Only available after `attach` and after a breakpoint has been hit.", map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"address": map[string]interface{}{"type": "string"},
 				"count":   map[string]interface{}{"type": "integer"},
 			},
 		}),
-		toolDefinition("backtrace", "查看调用栈，仅在 attach 且断点命中后可用。", map[string]interface{}{
+		toolDefinition("backtrace", "Show the call stack. Only available after `attach` and after a breakpoint has been hit.", map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"mode": map[string]interface{}{
 					"type":        "string",
-					"description": "unwind 或 fp，默认 unwind。",
+					"description": "`unwind` or `fp`. Defaults to `unwind`.",
 				},
 			},
 		}),
-		toolDefinition("thread", "管理线程过滤器，仅在 attach 且断点命中后可用。", map[string]interface{}{
+		toolDefinition("thread", "Manage thread filters. Only available after `attach` and after a breakpoint has been hit.", map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"action": map[string]interface{}{
 					"type":        "string",
-					"description": "list/add/name/del/all。",
+					"description": "`list`, `add`, `name`, `del`, or `all`.",
 				},
 				"value": map[string]interface{}{
 					"type":        "string",
-					"description": "动作需要的值，例如线程列表里的索引或线程名。",
+					"description": "The value required by the action, such as a thread-list index or a thread name.",
 				},
 			},
 		}),
-		toolDefinition("set_symbol", "为地址设置符号名，仅在 attach 且断点命中后可用。", map[string]interface{}{
+		toolDefinition("set_symbol", "Assign a symbol name to an address. Only available after `attach` and after a breakpoint has been hit.", map[string]interface{}{
 			"type":     "object",
 			"required": []string{"address", "name"},
 			"properties": map[string]interface{}{
@@ -2086,7 +2086,7 @@ func (this *Server) toolDefinitions() []map[string]interface{} {
 				"name":    map[string]interface{}{"type": "string"},
 			},
 		}),
-		toolDefinition("write_memory", "向内存写入 hex 数据，仅在 attach 且断点命中后可用。", map[string]interface{}{
+		toolDefinition("write_memory", "Write hexadecimal data into memory. Only available after `attach` and after a breakpoint has been hit.", map[string]interface{}{
 			"type":     "object",
 			"required": []string{"address", "hex"},
 			"properties": map[string]interface{}{
@@ -2094,7 +2094,7 @@ func (this *Server) toolDefinitions() []map[string]interface{} {
 				"hex":     map[string]interface{}{"type": "string"},
 			},
 		}),
-		toolDefinition("dump", "导出内存到文件，仅在 attach 且断点命中后可用。", map[string]interface{}{
+		toolDefinition("dump", "Dump memory to a file. Only available after `attach` and after a breakpoint has been hit.", map[string]interface{}{
 			"type":     "object",
 			"required": []string{"address", "length", "file"},
 			"properties": map[string]interface{}{
@@ -2103,7 +2103,7 @@ func (this *Server) toolDefinitions() []map[string]interface{} {
 				"file":    map[string]interface{}{"type": "string"},
 			},
 		}),
-		toolDefinition("quit", "清空当前 MCP 调试上下文并回到初始待命状态，不会退出 MCP server。重置后需要重新 attach。", emptySchema()),
+		toolDefinition("quit", "Clear the current MCP debugging context and return to the initial standby state without exiting the MCP server. You must `attach` again after reset.", emptySchema()),
 	}
 }
 

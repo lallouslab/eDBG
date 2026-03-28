@@ -1,70 +1,75 @@
 # eDBG MCP
 
-## 概览
+## Overview
 
-- 手机端 `eDBG` 负责提供 HTTP MCP 服务
-- 主机端通过 `adb forward` 转发端口
-- 主机端 `edbg-mcp-install` 负责把 MCP 配置安装到各类 AI client
-- installer 是独立的 host-side 工具，不运行在手机上，也不会打包进 Android 目标二进制
+- The phone-side `eDBG` binary exposes an HTTP MCP server.
+- The host forwards the port with `adb forward`.
+- The host-side `edbg-mcp-install` command installs MCP configuration into supported AI clients.
+- The installer is a standalone host utility. It does not run on the phone and is not bundled into the Android target binary.
 
-默认 MCP 地址：
+Default MCP URL:
 
 ```text
 http://127.0.0.1:19810/mcp
 ```
 
-## 使用
+## Usage
 
-1. 下载最新 [Release](https://github.com/ShinoLeah/eDBG/releases) 版本和对应平台的 installer
-2. 主机安装 mcp 工具：
-```shell
-./edbg-mcp-install --install
-```
-3. 推送到手机并运行 mcp 模式
-```shell
-adb push eDBG /data/local/tmp
-adb shell
-su
-chmod +x /data/local/tmp/eDBG
-./data/local/tmp/eDBG --mcp
-```
+1. Download the latest [Release](https://github.com/ShinoLeah/eDBG/releases) build and the installer for your host platform.
 
-如果没有指定 `--mcp-port`，默认监听 `19810`。
-4. 本地转发监听端口：
+2. Install the MCP tool on the host.
 
-```shell
-adb forward tcp:19810 tcp:19810
-```
+   ```shell
+   ./edbg-mcp-install --install
+   ```
 
-## MCP 模式行为
+3. Push `eDBG` to the device and run it in MCP mode.
 
-- `--mcp` 模式下会强制使用 `-prefer uprobe -show-vertual`，阉割了硬件断点相关功能和单步相关功能
-- 启动时不会预设任何启动断点
-- 默认进入待命状态，不会主动启动 app
-- 初始待命态下还没有目标；这时只应调用 `attach(package, library)` 选中目标
-- 选中目标但尚未启动 app 时，只允许 `attach`、`break`、`info_break`、`info_file`、断点管理，以及 `run`
-- MCP 暴露给 AI 的 `break` 内部始终按虚拟偏移处理，等价于 `vbreak`
-- `attach` 设置当前 `package` 和 `library`
-- `run` 直接启动当前目标 app，会执行 `am start`
-- `continue` 会阻塞等待，直到真正命中断点才返回
-- `quit` 只会清空当前 MCP 上下文并回到初始待命状态，不会退出 MCP server
+   ```shell
+   adb push eDBG /data/local/tmp
+   adb shell
+   su
+   chmod +x /data/local/tmp/eDBG
+   ./data/local/tmp/eDBG --mcp
+   ```
 
-## Installer 构建
+   If `--mcp-port` is not specified, eDBG listens on `19810`.
 
-仓库里提供了独立的 installer Makefile：
+4. Forward the port locally.
+
+   ```shell
+   adb forward tcp:19810 tcp:19810
+   ```
+
+## MCP Runtime Behavior
+
+- `--mcp` forces `-prefer uprobe -show-vertual`, which disables hardware-breakpoint and single-step related features.
+- No startup breakpoint is installed automatically.
+- eDBG starts in standby mode and does not launch the target app automatically.
+- In the initial standby state there is no selected target yet, so the first safe action is `attach(package, library)`.
+- After a target is selected but before the app is launched, only `attach`, `break`, `info_break`, `info_file`, breakpoint-management commands, and `run` are allowed.
+- The MCP `break` tool always interprets the supplied offset as a virtual offset, equivalent to `vbreak`.
+- `attach` sets the current `package` and `library`.
+- `run` launches the attached target app directly with `am start`.
+- `continue` blocks until a breakpoint is actually hit.
+- `quit` only clears the current MCP context and returns to the initial standby state. It does not stop the MCP server.
+
+## Building the Installer
+
+The repository includes a dedicated installer makefile:
 
 ```shell
 make -f Makefile_installer current
 make -f Makefile_installer all
 ```
 
-产物目录：
+Artifacts are written to:
 
 ```text
 bin/
 ```
 
-默认会构建这些主流桌面平台版本：
+By default it builds these desktop targets:
 
 - `darwin_amd64`
 - `darwin_arm64`
@@ -73,7 +78,7 @@ bin/
 - `windows_amd64`
 - `windows_arm64`
 
-## Installer 用法
+## Installer Usage
 
 ```shell
 ./edbg-mcp-install --list-clients
@@ -83,28 +88,28 @@ bin/
 ./edbg-mcp-install --config
 ```
 
-如果你改了 `--mcp-port`，或者把本地转发端口改成了别的值：
+If you change `--mcp-port`, or use a different forwarded local port:
 
 ```shell
 ./edbg-mcp-install --install --url http://127.0.0.1:23456/mcp
 ```
 
-卸载配置：
+To uninstall the configuration:
 
 ```shell
 ./edbg-mcp-install --uninstall
 ./edbg-mcp-install --uninstall --clients codex,cursor
 ```
 
-## 当前支持的 AI Client
+## Supported AI Clients
 
-可通过命令查看：
+You can inspect the current client list with:
 
 ```shell
 ./edbg-mcp-install --list-clients
 ```
 
-当前实现覆盖的主流客户端包括：
+The current implementation covers:
 
 - Claude
 - Claude Code
@@ -129,9 +134,9 @@ bin/
 - Augment Code
 - Qodo Gen
 
-## 说明
+## Notes
 
-- installer 会按不同 client 的配置格式分别写入 JSON 或 TOML
-- 对支持 project-level MCP 配置的 client，可以使用 `--project`
-- 全局安装默认只会修改已存在配置目录的 client，避免无意创建大量无关目录
-- `Codex` 会写入 `~/.codex/config.toml`
+- The installer writes JSON or TOML depending on the client's configuration format.
+- Use `--project` with clients that support project-level MCP configuration.
+- Global installation only updates clients whose configuration directory already exists, to avoid creating unrelated directories unintentionally.
+- `Codex` configuration is written to `~/.codex/config.toml`.

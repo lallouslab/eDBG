@@ -127,13 +127,13 @@ func FindLibPathFromPackage(name string) []string {
     for _, line := range strings.Split(content, "\n") {
         parts := strings.Split(line, ":")
         if len(parts) == 2 {
-            // 将 apk 文件也作为搜索路径
+            // Also treat the APK file itself as a search path.
             apk_path := parts[1]
             _, err := os.Stat(apk_path)
             if err == nil {
                 SearchPath = append(SearchPath, apk_path)
             }
-            // 将 apk + /lib/arm64 作为搜索路径
+            // Also add apk-directory/lib/arm64 as a search path.
             items := strings.Split(parts[1], "/")
             lib_search_path := strings.Join(items[:len(items)-1], "/") + "/lib/arm64"
             _, err = os.Stat(lib_search_path)
@@ -188,4 +188,3 @@ func (this *Process) Stop() error {
     }
 	return nil
 }
-

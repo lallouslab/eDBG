@@ -85,7 +85,7 @@ func GetTarget(pid uint32, ctx IContext) (uintptr, error) {
 		return uintptr(PC + 4), fmt.Errorf("GetTarget: Failed to read instruction: %v", err)
 	}
 
-    // 1. 解码ARM64指令
+    // 1. Decode the ARM64 instruction.
     inst, err := arm64asm.Decode(asm)
     if err != nil {
         return uintptr(PC + 4), fmt.Errorf("GetTarget: Failed to disassemble instruction: %v", err)
@@ -102,13 +102,13 @@ func PredictNextPC(pid uint32, ctx IContext, Step bool) (uintptr, error) {
 		return uintptr(PC + 4), fmt.Errorf("PredictNextPC: Failed to read instruction: %v", err)
 	}
 
-    // 1. 解码ARM64指令
+    // 1. Decode the ARM64 instruction.
     inst, err := arm64asm.Decode(asm)
     if err != nil {
         return uintptr(PC + 4), fmt.Errorf("PredictNextPC: Failed to disassemble instruction: %v", err)
     }
 
-    // 2. 处理分支指令
+    // 2. Handle branch instructions.
     switch inst.Op {
 	// case :
 	// 	return uintptr(ctx.GetLR()), nil
@@ -176,7 +176,7 @@ func PredictNextPC(pid uint32, ctx IContext, Step bool) (uintptr, error) {
         return uintptr(PC + 4), nil
 		
     }
-    // 3. 默认返回顺序执行地址
+    // 3. Fall back to the sequential next address.
     return uintptr(PC + 4), nil
 }
 
@@ -192,7 +192,7 @@ func getCBZTarget(inst arm64asm.Inst, PC uint64) (reg int, target uint64) {
     return int(regArg), PC + uint64(int64(pcrelArg))
 }
 
-// 获取 TBZ/TBNZ 的寄存器、测试位和目标地址
+// Extract the register, tested bit, and target address for TBZ/TBNZ.
 func getTBZTarget(inst arm64asm.Inst, PC uint64) (reg int, bit uint64, target uint64) {
     if len(inst.Args) < 3 {
         return 0, 0, 0
@@ -217,9 +217,9 @@ func getBranchTarget(inst arm64asm.Inst, PC uint64) uint64 {
 }
 
 
-// conditionMet 判断条件码是否满足
+// conditionMet reports whether the condition code is satisfied.
 func conditionMet(cond string, pstate uint64) bool {
-    // 提取NZCV标志位
+    // Extract the NZCV flags.
     n := (pstate >> 31) & 1
     z := (pstate >> 30) & 1
     c := (pstate >> 29) & 1

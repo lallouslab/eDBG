@@ -93,7 +93,7 @@ func TryRead(pid uint32, remoteAddr uintptr) (bool, string) {
 	}
 	outbuf := &strings.Builder{}
 	if count > 5 {
-		// 认为是可见字符串
+		// Treat this as a visible string.
 		outbuf.WriteByte('"')
 		stringbuf := make([]byte, 30)
 		_, err := ReadProcessMemory(pid, remoteAddr, stringbuf)

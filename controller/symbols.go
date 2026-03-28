@@ -15,11 +15,11 @@ import (
 // var DoneSymbol []*CachedLibInfo
 
 func (this *Process) ExportSymbols(libbase uint64, libpath string, liboffset uint64) error {
-	// 判断文件是否为APK
+	// Detect whether the target file is an APK.
 	ext := strings.ToLower(filepath.Ext(libpath))
 	isAPK := ext == ".apk"
 
-	// 创建合适的ReaderAt
+	// Create the appropriate ReaderAt implementation.
 	var readerAt io.ReaderAt
 	var closer io.Closer
 
@@ -29,7 +29,7 @@ func (this *Process) ExportSymbols(libbase uint64, libpath string, liboffset uin
 			return fmt.Errorf("Cannot read APK: %v", err)
 		}
 		closer = file
-		readerAt = io.NewSectionReader(file, int64(liboffset), 1<<63-1) // 读取到文件末尾
+		readerAt = io.NewSectionReader(file, int64(liboffset), 1<<63-1) // Read from the embedded library offset to EOF.
 	} else {
 		file, err := os.Open(libpath)
 		if err != nil {
@@ -40,16 +40,16 @@ func (this *Process) ExportSymbols(libbase uint64, libpath string, liboffset uin
 	}
 	defer closer.Close()
 
-	// 解析ELF文件
+	// Parse the ELF file.
 	f, err := elf.NewFile(readerAt)
 	if err != nil {
 		return fmt.Errorf("ELF Parse failed: %v", err)
 	}
 
-	// 获取动态符号表
+	// Load the dynamic symbol table.
 	symbols, err := f.DynamicSymbols()
 	if err == nil {
-		// 遍历所有符号并计算偏移
+		// Walk all symbols and compute their file offsets.
 		for _, sym := range symbols {
 			offset, err := findSymbolOffset(f, sym)
 			if err != nil {
@@ -78,19 +78,19 @@ func (this *Process) ExportSymbols(libbase uint64, libpath string, liboffset uin
 		return nil
 	}
 	// fmt.Println("strtabs: ", strdata)
-	// 解析所有.rela节的重定位项
+	// Parse relocation entries from all .rela sections.
 	for _, section := range f.Sections {
 		if section.Type != elf.SHT_RELA {
 			continue
 		}
 
-		// 读取重定位数据
+		// Read relocation data.
 		data, err := section.Data()
 		if err != nil {
 			continue
 		}
 
-		// 解析每个RELA条目
+		// Parse each RELA entry.
 		entSize := section.Entsize
 		if entSize < 24 {
 			continue
@@ -98,20 +98,20 @@ func (this *Process) ExportSymbols(libbase uint64, libpath string, liboffset uin
 
 		n := len(data) / int(entSize)
 		for i := 0; i < n; i++ {
-			// 解析Rela结构
+			// Decode the Rela structure.
 			entry := data[i*int(entSize):]
 			offset := binary.LittleEndian.Uint64(entry[0:8])
 			info := binary.LittleEndian.Uint64(entry[8:16])
 			symIdx := uint32(info >> 32)
 			typ := elf.R_AARCH64(info & 0xffffffff)
 
-			// 只处理JUMP_SLOT类型
+			// Only handle JUMP_SLOT relocations.
 			if typ != elf.R_AARCH64_JUMP_SLOT {
 				continue
 			}
 
-			// 获取符号信息
-			symEntrySize := 24 // Elf64_Sym结构体大小
+			// Load symbol metadata.
+			symEntrySize := 24 // Size of an Elf64_Sym entry.
 			if int(symIdx)*symEntrySize >= len(symData) {
 				continue
 			}
@@ -123,17 +123,17 @@ func (this *Process) ExportSymbols(libbase uint64, libpath string, liboffset uin
 				continue
 			}
 
-			// 提取符号名
+			// Extract the symbol name.
 			var name string
 			for j := nameOffset; strdata[j] != 0; j++ {
 				name += string(strdata[j])
 			}
 
-			// 计算PLT条目地址
-			// GOT偏移公式: (offset - gotplt.Addr) / 8 - 3
+			// Compute the PLT entry address.
+			// GOT index formula: (offset - gotplt.Addr) / 8 - 3
 			pltIndex := (offset-gotplt.Addr)/8 - 3
 
-			pltAddr := plt.Addr + 32 + pltIndex*16 // PLT[0]占16字节
+			pltAddr := plt.Addr + 32 + pltIndex*16 // PLT[0] occupies 16 bytes.
 
 			this.Symbols[libbase+pltAddr] = name
 			// fmt.Printf("%x: +%x %s\n", libbase+pltAddr, pltIndex, name)

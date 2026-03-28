@@ -6,36 +6,35 @@
   [![Platform](https://img.shields.io/badge/platform-Android%20ARM64-red.svg?style=flat-square)](https://www.android.com/)
   ![GitHub Repo stars](https://img.shields.io/github/stars/ShinoLeah/eDBG)
 
-
-  简体中文 | [English](README_EN.md)
+  English | [README Mirror](README_EN.md)
 </div>
 
-> eDBG 是一款基于 eBPF 的轻量级 CLI 调试器。<br />
+> eDBG is a lightweight CLI debugger built on eBPF.<br />
 >
-> 相比于传统的基于 ptrace 的调试器方案，eDBG 不直接侵入或附加程序，具有较强的抗干扰和反检测能力。
+> Compared with traditional ptrace-based debuggers, eDBG does not directly intrude on or attach to the target process, which gives it stronger resistance to interference and anti-debug detection.
 
-## ✨ 特性
+## Features
 
-- 基于 eBPF 实现，基本无视反调试。
-- 支持常规调试功能（详见“命令详情”）
-- 使用类似 [pwndbg](https://github.com/pwndbg/pwndbg) 的 CLI 界面和类似 GDB 的交互方式，简单易上手
-- 基于文件+偏移的断点注册机制，可以快速启动，支持多线程或多进程调试。
-- 支持 mcp 模式，赋予 LLM 基本不需要过反调试的稳定的动态分析能力。
+- Built on eBPF, with strong resistance to anti-debugging checks.
+- Supports common debugging features described below.
+- Uses a pwndbg-style CLI and GDB-like interaction model.
+- Uses file-plus-offset breakpoint registration for fast startup and support for multi-threaded or multi-process debugging.
+- Supports MCP mode, giving LLMs stable dynamic-analysis capabilities with little to no anti-debug bypass work.
 
-## 💕 演示
+## Demo
 
 ![](demo.png)
 
-## 🚀 运行环境
+## Requirements
 
-- 目前仅支持 ARM64 架构的 Android 系统，需要 ROOT 权限，推荐搭配 [KernelSU](https://github.com/tiann/KernelSU) 使用
-- 系统内核版本5.10+ （可执行`uname -r`查看）
+- ARM64 Android only for now, with root access. [KernelSU](https://github.com/tiann/KernelSU) is recommended.
+- Kernel version 5.10 or newer. You can check with `uname -r`.
 
-## ⚙️ 使用
+## Usage
 
-1. 下载最新 [Release](https://github.com/ShinoLeah/eDBG/releases) 版本
+1. Download the latest build from [Releases](https://github.com/ShinoLeah/eDBG/releases).
 
-2. 推送到手机的`/data/local/tmp`目录下，添加可执行权限
+2. Push it to `/data/local/tmp` on the device and make it executable.
 
    ```shell
    adb push eDBG /data/local/tmp
@@ -44,138 +43,132 @@
    chmod +x /data/local/tmp/eDBG
    ```
 
-3. 运行调试器
+3. Start the debugger.
 
    ```shell
-   ./eDBG -p com.pakcage.name -l libname.so -b 0x123456
+   ./eDBG -p com.package.name -l libname.so -b 0x123456
    ```
 
-   | 选项名称 | 含义                         |
-   | -------- | ---------------------------- |
-   | -p       | 目标应用包名                 |
-   | -l       | 目标动态库名称               |
-   | -b       | 初始断点偏移列表（逗号分隔） |
+   | Option | Description |
+   | ------ | ----------- |
+   | `-p` | Target application package name |
+   | `-l` | Target shared library name |
+   | `-b` | Initial breakpoint offsets, comma-separated |
 
-   更多启动选项见“进阶使用”
+   See "Advanced Usage" for more startup options.
 
-4. 运行被调试 APP
+4. Launch the target app.
 
-   > eDBG 也可以直接附加正在运行的 APP，但 eDBG 不会主动拉起被调试 APP。
+   > eDBG can also attach to an already running app, but it will not launch the target app automatically.
 
-## ⚠️ 注意
+## Notes
 
-- 由于本项目使用基于文件+偏移的断点注册机制，在调试系统库（`libc.so`、`libart.so`）时可能会比较卡顿。
-- **重要**：本项目不能随时暂停被调试程序，因此**必须用 -b 启动选项在可用位置先断下程序才能进行后续调试**。
-- 由于 eDBG 不直接 trace 程序，**只有断点触发、程序停止后命令才可正常被执行，在其余时间执行命令可能导致未知后果**。
-- 该项目可以在目标程序运行之前被运行，因此不支持在启动时指定线程 id。
-- 最多支持 20 个启用的断点。
+- Because breakpoint registration is based on file-plus-offset matching, debugging system libraries such as `libc.so` or `libart.so` can be noticeably slower.
+- Important: this project cannot pause the target process arbitrarily, so you must use `-b` to stop execution at a valid location before doing further debugging.
+- Because eDBG does not directly trace the process, commands only work reliably after a breakpoint has fired and execution is stopped. Running commands at other times may have undefined results.
+- eDBG can start before the target process runs, so selecting a thread ID at startup is not supported.
+- Up to 20 enabled breakpoints are supported.
 
-## 💡命令说明
+## Commands
 
-- **断点** `break / b`
-  - 偏移：`b 0x1234`（相对初始动态库的偏移）
-  - 内存地址：`b 0x6e9bfe214c`（需要当前程序正在运行，虚拟偏移与文件偏移不一致时可能出错）
-  - 库名+偏移：`b libraryname.so+0x1234`
-  - 当前偏移：`b $+1`，（当前位置+**指令条数**）
-  - 启用断点：`enable id`，启用指定断点（你可以在 `info` 中查看断点信息）
-  - 禁用断点：`disable id`，禁用指定断点
-  - 删除断点：`delete id`，删除第 id 号断点
-- **虚拟偏移断点** `vbreak / vb` 设置虚拟偏移断点（虚拟偏移与 IDA 中显示的偏移相同，**除此功能外，默认均为文件偏移**）
-- **继续运行** `continue / c`：继续执行至下一断点
-- **单步调试**
-  - `step / s` 单步步入（进入函数调用）
-  - `next / n` 单步步过（跳过函数调用）
-- **查看内存** `examine / x`
-  - 地址：`x 0x12345678`（默认长度 16）
-  - 地址+长度：`x 0x12345678 128`
-  - 地址+类型：`x X0 ptr/str/int`
-  - 地址和长度可以是任意表达式，允许使用寄存器名称作为变量如`x SP+128 X1+0x58`
-- **查看调用栈** `backtrace / bt` 或者 `backtrace1 / bt1`  
-- **退出** `quit / q`：退出**调试器**（不会影响程序运行）
-- **查看信息** `info / i`
+- **Breakpoints** `break / b`
+  - Offset: `b 0x1234` relative to the initial target library.
+  - Memory address: `b 0x6e9bfe214c` while the program is running. This can be wrong when virtual and file offsets differ.
+  - Library plus offset: `b libraryname.so+0x1234`
+  - Relative current position: `b $+1` for current position plus one instruction.
+  - Enable a breakpoint: `enable id`
+  - Disable a breakpoint: `disable id`
+  - Delete a breakpoint: `delete id`
+- **Virtual-offset breakpoint** `vbreak / vb`
+  - Sets a breakpoint by virtual offset. Virtual offsets match the offsets shown in IDA. Other commands use file offsets by default.
+- **Continue** `continue / c`
+  - Resume execution until the next breakpoint.
+- **Single-step**
+  - `step / s` steps into a function call.
+  - `next / n` steps over a function call.
+- **Examine memory** `examine / x`
+  - Address: `x 0x12345678` with default length `16`
+  - Address plus length: `x 0x12345678 128`
+  - Address plus type: `x X0 ptr/str/int`
+  - Addresses and lengths can be expressions and may use register names, for example `x SP+128 X1+0x58`.
+- **Backtrace** `backtrace / bt` or `backtrace1 / bt1`
+- **Quit** `quit / q`
+  - Exits the debugger without affecting the target process.
+- **Info** `info / i`
+  - `info b` or `info break`: list all breakpoints. `[+]` means enabled and `[-]` means disabled.
+  - `info register`, `info reg`, or `info r`: show register state.
+  - `info thread` or `info t`: list current threads and active thread filters.
+  - `info file` or `info f`: print file addresses and offsets for the selected target file.
+- **Repeat previous command**
+  - Press Enter on an empty line.
 
-  - `info b/break`：列出当前所有断点（`[+]`=已启用，`[-]`=未启用）
-  - `info register/reg/r`：查看所有寄存器信息。
-  - `info thread/t`：列出当前所有线程和已设定的线程过滤器。
-  - `info file/f`：打印指定文件的地址和偏移。
-- **重复上一条指令**：直接回车
+See "Advanced Usage" for additional commands.
 
-更多命令见“进阶使用”
+## Advanced Usage
 
-## 🧑‍💻 进阶使用
+Additional options:
 
-其他的可用选项：
+| Option | Description |
+| ------ | ----------- |
+| `-t` | Thread name filters, comma-separated |
+| `-i filename` | Load a configuration file |
+| `-s` | Save progress back to the loaded configuration file |
+| `-o filename` | Save progress to the specified file, conflicts with `-s` |
+| `-hide-register` | Disable register output |
+| `-hide-disassemble` | Disable disassembly output |
+| `-prefer` | Use `uprobe` or `hardware` breakpoints for stepping. The default mixes both. |
+| `-disable-color` | Disable color output |
+| `-disable-package-check` | Disable package-name validation. In this mode the package may be a process name, but the library must be an absolute path. Experimental. |
+| `-show-vertual` | Show virtual addresses by default. This matches IDA-style offsets, but can make offsets used by `break` and related commands appear inconsistent. |
+| `-mcp` | Start the MCP service and listen on a local port for agents connected through `adb forward` |
+| `-mcp-port` | MCP listening port, default `19810` |
 
-| 选项名称               | 含义                                                         |
-| ---------------------- | ------------------------------------------------------------ |
-| -t                     | 线程名称过滤器（逗号分隔）                                   |
-| -i filename            | 使用配置文件                                                 |
-| -s                     | 保存进度到使用的配置文件                                     |
-| -o filename            | 保存进度到指定文件名（与 -s 冲突）                           |
-| -hide-register         | 禁用寄存器信息输出                                           |
-| -hide-disassemble      | 禁用反汇编代码输出                                           |
-| -prefer                | uprobe 或 hardware，指定在单步调试中使用的断点，默认混用     |
-| -disable-color         | 禁用彩色输出                                                 |
-| -disable-package-check | 禁用包名检查，此时包名可以是进程名，库名必须使用绝对路径。**测试功能** |
-| -show-vertual          | 启用默认虚拟地址显示，显示偏移与 ida 相同，但可能导致 break 等命令偏移对不上。 |
-| -mcp                   | 启动 MCP 服务模式，监听本地端口供 `adb forward` 后的 agent 连接 |
-| -mcp-port              | MCP 服务监听端口，默认 `19810`                              |
+Additional commands:
 
-更多的可用命令：
+- **Hardware breakpoints** `hbreak`
+  - Same syntax as `break`, limited to four breakpoints.
+- **Write watchpoints** `watch`
+  - Same syntax as `break`. Triggers when the target address is written and uses a hardware breakpoint.
+- **Read watchpoints** `rwatch`
+  - Same as `watch`, but triggers on reads.
+- **Finish function** `finish / fi`
+  - Run until the current function returns.
+  - Current implementation uses `LR`, so if `LR` is being used for something else, use `until` instead.
+- **Run until** `until / u`
+  - Run until a specified address. Address syntax is the same as `break`.
+- **Write memory** `write 0x1235 62626262`
+  - Write a hex string to the specified address. Address syntax is the same as `examine`, and the target address must be writable.
+- **Dump memory** `dump address length filename`
+  - Write the specified memory range to a file.
+- **Display memory** `display / disp`
+  - Address only: `disp 0x123456`, printed on every breakpoint hit or step.
+  - Address plus length: `disp 0x123456 128`
+  - Address plus length plus name: `disp 0x123456 128 name`
+  - If the memory address changes, for example after an app restart, the displayed value may no longer be valid.
+- **Cancel memory display** `undisplay / undisp <id>`
+  - Remove the display entry by ID.
+- **Set symbol** `set address name`
+  - Assign a symbol name to the specified address.
+- **Thread filters** `thread / t`
+  - `t`: list all available threads.
+  - `t + 0`: add a thread filter using thread index `0` from `info t`. This is not a raw `tid`.
+  - `t - 0`: remove the thread filter at index `0`.
+  - `t all`: remove all thread filters.
+  - `t +n threadname`: add a thread-name filter.
+- **Disassembly view** `list / l / disassemble / dis`
+  - `l`: print 10 instructions starting at the current PC.
+  - `l 0x1234`: print 10 instructions at the specified memory address.
+  - `l 0x1234 20`: print 20 instructions at the specified memory address.
 
-- **硬件断点** `hbreak`：与 break 用法相同，限制 4 个以内。
-
-- **写监控** `watch`：与 break 用法相同，当指定地址被写入时触发，属于硬件断点。
-
-- **读监控** `rwatch`：同上。
-
-- **退出函数** `finish / fi`：执行直到当前函数退出
-
-  > 目前这个功能的实际实现是基于 LR 的，如果 LR 被用作别的用途请使用 until 
-
-- **运行直到** `until / u`：运行直到指定地址。地址的指定方法与断点相同
-
-- **写内存** `write 0x1235 62626262`：向指定地址写入 Hex String，地址指定方法与 `examine` 相同，目标地址必须可写
-
-- **Dump 内存** `dump address length filename`：将指定地址的内存写入文件
-
-- **展示内存** `display / disp`
-
-  - 地址：`disp 0x123456`，(每次触发断点或单步时打印)
-
-  - 地址+长度：`disp 0x123456 128`
-
-  - 地址+长度+变量名：`disp 0x123456 128 name`，展示同时打印该变量名
-
-    > ⚠️ 若内存地址变化（e.g. 应用重启），此功能将无法输出正确信息。
-
-- **取消展示内存**`undisplay / undisp <id>`：取消展示第 id 号变量
-
-- **设置符号** `set address name`：设置指定地址符号。
-
-- **线程相关** `thread / t`
-
-  - `t`：列出所有可用线程。
-  - `t + 0`：增加线程过滤器在第 0 个线程（使用`info t`查看所有线程 id），注意不是指定 `tid`
-  - `t - 0`：取消第 0 个线程过滤器
-  - `t all`：删除所有线程过滤器。
-  - `t +n threadname`：增加线程名称过滤器。
-
-- **查看代码** `list / l / disassemble / dis`
-
-  - 直接查看：`l`，打印当前 PC 位置开始 10 条指令
-  - 查看指定地址：`l 0x1234`，打印对应内存地址 10 条指令
-  - 查看指定地址指定长度指令：`l 0x1234 20`，打印对应内存地址对应**指令条数**的指令
-
-## 🤖 MCP 模式
+## MCP Mode
 
 [README_mcp.md](README_mcp.md)
 
-## 🛫 编译
+## Compilation
 
-1. 环境准备
+1. Prepare the environment.
 
-   本项目在 x86 Linux 下交叉编译
+   This project cross-compiles from x86 Linux.
 
    ```shell
    sudo apt-get update
@@ -185,9 +178,9 @@
    export GO111MODULE=on
    ```
 
-2. 下载 NDK 并解压，修改 build_arm.sh 中的 NDK_ROOT
+2. Download and unpack the Android NDK, then update `NDK_ROOT` in `build_arm.sh`.
 
-3. 编译
+3. Build.
 
    ```shell
    git clone --recursive https://github.com/ShinoLeah/eDBG.git
@@ -195,29 +188,29 @@
    ./build_arm.sh
    ```
 
-### macOS 编译
+### macOS Compilation
 
-macOS 下可以直接使用 `Makefile_macOS`。它会通过 Docker 运行仓库里的 Linux `bpftool`，从而绕过 macOS 不能直接执行 `bpftool` 的问题。
+On macOS you can use `Makefile_macOS` directly. It runs the repository's Linux `bpftool` through Docker, which avoids the problem that macOS cannot execute `bpftool` directly.
 
 ```shell
 make -f Makefile_macOS NDK_ROOT=$HOME/Library/Android/sdk/ndk/27.0.12077973 clean all
 ```
 
-也可以直接用默认 `Makefile`，只要传入合适的 `NDK_ROOT`。在 macOS 上，`genbtf` 会自动走 Docker。
+You can also use the default `Makefile` as long as you pass a valid `NDK_ROOT`. On macOS, `genbtf` automatically uses Docker.
 
-## 💭 实现原理
+## Implementation Notes
 
-- 所有断点均基于 uprobe，如果你很在意被检测到，请参考最下方文章
-- `step / next / until / finish` 在默认情况下使用硬件断点（仅在跳转指令使用 uprobe），无法被用户态探测到，可以放心使用（如果这个功能没法工作，考虑使用 `prefer=hardware` 或 `prefer=uprobe`）
-- 建议使用 b 在跳转指令处下断点搭配单步使用。
-- [eDBG 使用进阶：避免 uprobes 产生可被察觉的特征](https://www.sh1no.icu/posts/28348c4/)
+- All breakpoints are implemented with uprobes. If avoiding detection matters to you, see the article below.
+- `step`, `next`, `until`, and `finish` use hardware breakpoints by default, except on branch instructions where uprobes are still used. This keeps them out of user-space detection paths. If the feature does not work well on your target, try `prefer=hardware` or `prefer=uprobe`.
+- It is recommended to place `b` breakpoints on branch instructions and combine them with stepping.
+- [Advanced eDBG usage: avoiding observable uprobes signatures](https://www.sh1no.icu/posts/28348c4/)
 
-## 🤝 参考
+## References
 
 - [SeeFlowerX/stackplz](https://github.com/SeeFlowerX/stackplz/tree/dev)
 - [pwndbg](https://github.com/pwndbg/pwndbg)
 
-## ❤️‍🩹 其他
+## Support
 
-- 喜欢的话可以点点右上角 Star 🌟
-- 欢迎提出 Issue 或 PR！
+- Star the repo if it is useful to you.
+- Issues and pull requests are welcome.
